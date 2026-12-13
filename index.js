@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const MODULE = 'bigAvatar';
 const STYLE_ID = 'ba-style';
 const DEFAULTS = { enabled: true, size: 110, shape: 'circle', target: 'both', centerName: true };
@@ -27,6 +27,24 @@ const PARTS = [
 ];
 const PART_KEYS = PARTS.map(p => p[0]);
 const PART_NAME = Object.fromEntries(PARTS);
+// 头像框：内置素材（hole = 中间圆洞半径 / 框图宽度，用来对齐头像）
+const FRAMES = [
+    ['frame01', '笨蛋', 0.2952], ['frame02', '坏坏小猫咪', 0.2721], ['frame03', '气死爸爸', 0.259], ['frame04', '乐乐', 0.2897],
+    ['frame05', '让我来', 0.2735], ['frame06', '妈妈生气了', 0.2674], ['frame07', '宠爱一辈子', 0.2701], ['frame08', '叫妈妈', 0.2806],
+    ['frame09', '天使用户', 0.3169], ['frame10', '家夫善醋', 0.3061], ['frame11', '艰难学习', 0.2512], ['frame13', '恶魔白玫瑰', 0.3087],
+    ['frame14', '恶魔用户', 0.3178], ['frame15', '恶魔用户·银翼', 0.2369], ['frame16', '天使用户·银翼', 0.2405], ['frame17', '魔法研究所-时间幻境', 0.3219],
+    ['frame18', '伪证档案', 0.3102], ['frame19', '哥特永昼蝴蝶', 0.3177], ['frame20', 'pipi猫', 0.2514], ['frame22', '小魔仙贝贝', 0.2769],
+];
+const CUSTOM_HOLE = 0.33;
+const FRAME_SCALE = [80, 200];
+const BASE = (() => {
+    try { throw new Error(); } catch (e) {
+        const m = String(e.stack || '').match(/((?:https?|file):\/\/[^\s()]+?)\/index\.js/);
+        if (m) return m[1];
+    }
+    const sc = [...document.querySelectorAll('script[src*="third-party"]')].find(x => /index\.js/.test(x.src) && /bigavatar|大头像/i.test(decodeURIComponent(x.src)));
+    return sc ? sc.src.replace(/\/index\.js.*$/, '') : '';
+})();
 const clampOff = v => Math.min(OFF, Math.max(-OFF, Math.round(Number(v)) || 0));
 
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
@@ -47,7 +65,27 @@ function settings() {
         const o = s.offsets[k] = (s.offsets[k] && typeof s.offsets[k] === 'object') ? s.offsets[k] : {};
         o.x = clampOff(o.x); o.y = clampOff(o.y);
     }
+    const f = s.frame = (s.frame && typeof s.frame === 'object') ? s.frame : {};
+    if (typeof f.char !== 'string') f.char = 'none';
+    if (typeof f.user !== 'string') f.user = 'none';
+    f.scale = Math.min(FRAME_SCALE[1], Math.max(FRAME_SCALE[0], Math.round(Number(f.scale)) || 100));
+    f.x = clampOff(f.x); f.y = clampOff(f.y);
+    if (!Array.isArray(s.customFrames)) s.customFrames = [];
     return s;
+}
+// 头像框 id -> { url, hole, name }
+function frameInfo(id) {
+    if (!id || id === 'none') return null;
+    if (id.startsWith('custom:')) {
+        const c = settings().customFrames.find(x => x.id === id);
+        return c ? { url: c.data, hole: c.hole || CUSTOM_HOLE, name: c.name } : null;
+    }
+    const b = FRAMES.find(x => x[0] === id);
+    return b ? { url: `${BASE}/assets/${b[0]}.webp`, hole: b[2], name: b[1] } : null;
+}
+function allFrames() {
+    return [...FRAMES.map(([id, name]) => ({ id, name, url: `${BASE}/assets/${id}.webp` })),
+        ...settings().customFrames.map(c => ({ id: c.id, name: c.name, url: c.data, custom: true }))];
 }
 const save = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
 
@@ -207,8 +245,65 @@ ${M}:is(:has(.edit_textarea), :has(.extraMesButtons.visible)) > .mes_block > .ch
 ${M}:is(:has(.edit_textarea), :has(.extraMesButtons.visible)) > .mes_block > .ch_name > :first-child { ${imp('justify-content', 'flex-start')} }
 `;
     }
+    css += buildFrameCss(s, tgt);
     css += buildOffsetCss(s, M);
     return css;
+}
+
+/* ---------------- 头像框 ---------------- */
+// 框画在 .avatar::after 上，跟着头像大小、头像位置微调一起动；不挡点击
+function buildFrameCss(s, tgt) {
+    const f = s.frame;
+    let css = '';
+    for (const [role, attr] of [['char', 'false'], ['user', 'true']]) {
+        if (tgt && tgt !== `[is_user="${attr}"]`) continue;
+        const info = frameInfo(f[role]);
+        if (!info) continue;
+        const A = `html body:not(.documentstyle):not(.hideChatAvatars) #chat .mes[is_user="${attr}"]:not(.smallSysMes) > .mesAvatarWrapper > .avatar`;
+        const w = (s.size / (2 * info.hole)) * f.scale / 100;
+        const url = String(info.url).replace(/["\\\n]/g, m => encodeURIComponent(m));
+        css += `
+/* 头像框 ${role} */
+${A} { overflow: visible !important; }
+${A}::after {
+    content: '' !important;
+    position: absolute !important;
+    left: 50% !important; top: 50% !important;
+    width: ${w.toFixed(1)}px !important; height: ${w.toFixed(1)}px !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important;
+    transform: translate(calc(-50% + ${f.x}px), calc(-50% + ${f.y}px)) !important;
+    background: url("${url}") center / contain no-repeat !important;
+    pointer-events: none !important;
+    z-index: 3 !important;
+    display: block !important;
+    opacity: 1 !important;
+}
+`;
+    }
+    return css;
+}
+// 上传的框缩小成 ≤640px 的 webp，存在扩展设置里
+function readFrameFile(file) {
+    return new Promise((res, rej) => {
+        const fr = new FileReader();
+        fr.onerror = () => rej(fr.error);
+        fr.onload = () => {
+            const img = new Image();
+            img.onerror = () => rej(new Error('图片读取失败'));
+            img.onload = () => {
+                const side = Math.max(img.width, img.height), k = Math.min(1, 640 / side);
+                const c = document.createElement('canvas');
+                c.width = c.height = Math.round(side * k);
+                const g = c.getContext('2d');
+                g.drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k);
+                let d = c.toDataURL('image/webp', 0.9);
+                if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png');
+                res(d);
+            };
+            img.src = fr.result;
+        };
+        fr.readAsDataURL(file);
+    });
 }
 
 /* ---------------- 位置微调 ---------------- */
@@ -472,6 +567,21 @@ function ui() {
       </div>
     </div>
     <label class="ba-row ba-switch-row"><span>名字也居中</span><input type="checkbox" class="ba-switch" data-k="centerName"></label>
+    <details class="ba-row ba-group ba-frame-group">
+      <summary><span>头像框</span><i class="fa-solid fa-chevron-down ba-chev"></i></summary>
+      <div class="ba-group-body">
+        <div class="ba-seg ba-frole"><button type="button" data-r="char" class="ba-on">角色的框</button><button type="button" data-r="user">用户的框</button></div>
+        <div class="ba-fgrid"></div>
+        <label class="ba-fup"><input type="file" accept="image/png,image/webp,image/gif" hidden><i class="fa-solid fa-upload"></i> 上传自己的头像框（透明 PNG）</label>
+        <div class="ba-part">
+          <div class="ba-line"><span class="ba-pname">框大小</span><b class="ba-fsv"></b></div>
+          <input type="range" class="ba-range ba-fs" min="${FRAME_SCALE[0]}" max="${FRAME_SCALE[1]}" step="1">
+          <div class="ba-axis"><span>左右</span><input type="range" class="ba-fo" data-a="x" min="-${OFF}" max="${OFF}" step="1"><input type="number" class="ba-fn" data-a="x" min="-${OFF}" max="${OFF}" step="1"></div>
+          <div class="ba-axis"><span>上下</span><input type="range" class="ba-fo" data-a="y" min="-${OFF}" max="${OFF}" step="1"><input type="number" class="ba-fn" data-a="y" min="-${OFF}" max="${OFF}" step="1"></div>
+          <button type="button" class="ba-reset ba-freset">重置大小位置</button>
+        </div>
+      </div>
+    </details>
     <details class="ba-row ba-group">
       <summary><span>位置微调</span><i class="fa-solid fa-chevron-down ba-chev"></i></summary>
       <div class="ba-group-body">
@@ -501,11 +611,30 @@ function ui() {
             if (document.activeElement === i && i.classList.contains('ba-num')) return;
             i.value = v.offsets[i.dataset.p][i.dataset.a];
         });
-        box.querySelectorAll('.ba-part').forEach(d => {
+        box.querySelectorAll('.ba-part[data-p]').forEach(d => {
             const o = v.offsets[d.dataset.p];
             d.classList.toggle('ba-moved', !!(o.x || o.y));
         });
         box.querySelector('.ba-dragsw').checked = dragOn;
+        syncFrames();
+    };
+    let frole = 'char';
+    const fgrid = box.querySelector('.ba-fgrid');
+    let gridKey = '';
+    const syncFrames = () => {
+        const v = settings(), f = v.frame, list = allFrames();
+        const key = list.map(x => x.id).join('|');
+        if (key !== gridKey) {
+            gridKey = key;
+            fgrid.innerHTML = `<button type="button" class="ba-fitem ba-fnone" data-id="none" title="无"><span>无</span></button>` +
+                list.map(x => `<button type="button" class="ba-fitem" data-id="${x.id}" title="${x.name}"><img loading="lazy" alt="" src="${x.url}">${x.custom ? '<i class="ba-fdel" title="删除">×</i>' : ''}<small>${x.name}</small></button>`).join('');
+        }
+        box.querySelectorAll('.ba-frole button').forEach(b => b.classList.toggle('ba-on', b.dataset.r === frole));
+        fgrid.querySelectorAll('.ba-fitem').forEach(b => b.classList.toggle('ba-on', b.dataset.id === f[frole]));
+        box.querySelector('.ba-fs').value = f.scale;
+        box.querySelector('.ba-fsv').textContent = f.scale + '%';
+        box.querySelectorAll('.ba-fo').forEach(i => { i.value = f[i.dataset.a]; });
+        box.querySelectorAll('.ba-fn').forEach(i => { if (document.activeElement !== i) i.value = f[i.dataset.a]; });
     };
     syncUi = sync;
     const set = (k, v) => { settings()[k] = v; settings(); apply(); sync(); save(); };
@@ -528,6 +657,37 @@ function ui() {
         const v = settings(); for (const k of PART_KEYS) v.offsets[k] = { x: 0, y: 0 }; apply(); sync(); save();
     });
     box.querySelector('.ba-dragsw').addEventListener('change', e => setDrag(e.target.checked));
+    // 头像框
+    const fset = (fn) => { fn(settings().frame); settings(); apply(); sync(); save(); };
+    box.querySelector('.ba-frole').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { frole = b.dataset.r; sync(); } });
+    fgrid.addEventListener('click', e => {
+        const del = e.target.closest('.ba-fdel');
+        const b = e.target.closest('.ba-fitem'); if (!b) return;
+        if (del) {
+            const v = settings(), id = b.dataset.id;
+            v.customFrames = v.customFrames.filter(x => x.id !== id);
+            for (const r of ['char', 'user']) if (v.frame[r] === id) v.frame[r] = 'none';
+            apply(); sync(); save(); return;
+        }
+        fset(f => { f[frole] = b.dataset.id; });
+    });
+    const fin = box.querySelector('.ba-fup input');
+    fin.addEventListener('change', async () => {
+        const file = fin.files && fin.files[0]; fin.value = '';
+        if (!file) return;
+        try {
+            const data = await readFrameFile(file);
+            const v = settings(), id = 'custom:' + Date.now().toString(36);
+            v.customFrames.push({ id, name: (file.name || '我的框').replace(/\.[^.]+$/, '').slice(0, 20), data, hole: CUSTOM_HOLE });
+            v.frame[frole] = id;
+            apply(); sync(); save();
+        } catch (err) { try { toastr.error('头像框上传失败：' + err.message); } catch (e) { /* ignore */ } }
+    });
+    const fs = box.querySelector('.ba-fs');
+    fs.addEventListener('input', () => fset(f => { f.scale = Number(fs.value); }));
+    box.querySelectorAll('.ba-fo').forEach(i => i.addEventListener('input', () => fset(f => { f[i.dataset.a] = clampOff(i.value); })));
+    box.querySelectorAll('.ba-fn').forEach(i => i.addEventListener('change', () => fset(f => { f[i.dataset.a] = clampOff(i.value); })));
+    box.querySelector('.ba-freset').addEventListener('click', () => fset(f => { f.scale = 100; f.x = 0; f.y = 0; }));
     sync();
 }
 

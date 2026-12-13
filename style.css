@@ -103,3 +103,31 @@ body.ba-drag #chat .ba-drag-hl { outline: 1px dashed rgba(0, 0, 0, 0.5) !importa
 }
 #ba-settings .ba-off::-moz-range-track, #ba-settings .ba-range::-moz-range-track { height: 4px; border-radius: 2px; background: #e4e4e8; }
 #ba-settings .ba-off::-moz-range-thumb, #ba-settings .ba-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+
+/* ---- 头像框 ---- */
+#ba-settings .ba-fo { -webkit-appearance: none; appearance: none; background: transparent !important; height: 22px; border: none; box-shadow: none !important; padding: 0; flex: 1 1 auto; min-width: 0; margin: 0; }
+#ba-settings .ba-fo::-webkit-slider-runnable-track { height: 4px !important; border-radius: 2px !important; background: #e4e4e8 !important; border: none !important; }
+#ba-settings .ba-fo::-webkit-slider-thumb { -webkit-appearance: none !important; width: 18px !important; height: 18px !important; margin-top: -7px !important; border-radius: 50% !important; background: #fff !important; border: none !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important; }
+#ba-settings .ba-fo::-moz-range-track { height: 4px; border-radius: 2px; background: #e4e4e8; }
+#ba-settings .ba-fo::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+#ba-settings .ba-fn { flex: 0 0 52px; width: 52px; height: 24px; box-sizing: border-box; border: 1px solid #e3e3e8; border-radius: 7px; background: #fff; color: #222; font-size: 12px; text-align: center; padding: 0 2px; margin: 0; }
+#ba-settings .ba-frole { margin-bottom: 8px; }
+#ba-settings .ba-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+#ba-settings .ba-fitem {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    border: none; background: #f6f6f8; border-radius: 10px; padding: 4px 2px 3px; margin: 0; cursor: pointer;
+    box-shadow: 0 0 0 1px #ececf0 inset; color: #555; font-family: inherit; min-width: 0;
+}
+#ba-settings .ba-fitem img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; pointer-events: none; }
+#ba-settings .ba-fitem small { font-size: 10px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ba-settings .ba-fitem.ba-on { background: #fff; box-shadow: 0 0 0 2px #333 inset; color: #111; }
+#ba-settings .ba-fnone { justify-content: center; font-size: 13px; color: #888; aspect-ratio: auto; }
+#ba-settings .ba-fdel {
+    position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; line-height: 17px; border-radius: 50%;
+    background: #fff; color: #666; font-style: normal; font-size: 13px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+#ba-settings .ba-fup {
+    display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    background: #f1f1f4; color: #333; border-radius: 999px; padding: 7px 0; font-size: 13px; margin-bottom: 10px;
+}
+#ba-settings .ba-freset { margin-top: 4px; }
