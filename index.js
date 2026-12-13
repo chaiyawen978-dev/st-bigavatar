@@ -3,13 +3,31 @@
 (function () {
 'use strict';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const MODULE = 'bigAvatar';
 const STYLE_ID = 'ba-style';
 const DEFAULTS = { enabled: true, size: 110, shape: 'circle', target: 'both', centerName: true };
 const SHAPES = ['circle', 'rounded', 'original'];
 const TARGETS = ['both', 'char', 'user'];
 const MIN = 60, MAX = 200;
+const OFF = 200; // 位置微调范围 ±200px
+// 可微调位置的部件：key、名称、拖动时的叫法
+const PARTS = [
+    ['avatar', '头像'],
+    ['avatarDeco', '头像两侧装饰'],
+    ['name', '名字'],
+    ['deco', '名字装饰 / 主题附加文字'],
+    ['time', '时间'],
+    ['meta', '楼层·计时·字数（一起）'],
+    ['mesid', '楼层号'],
+    ['timer', '计时'],
+    ['tokens', '字数'],
+    ['text', '消息正文'],
+    ['header', '整个头部'],
+];
+const PART_KEYS = PARTS.map(p => p[0]);
+const PART_NAME = Object.fromEntries(PARTS);
+const clampOff = v => Math.min(OFF, Math.max(-OFF, Math.round(Number(v)) || 0));
 
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 let _local = null;
@@ -24,6 +42,11 @@ function settings() {
     s.size = Math.min(MAX, Math.max(MIN, Math.round(Number(s.size)) || DEFAULTS.size));
     if (!SHAPES.includes(s.shape)) s.shape = DEFAULTS.shape;
     if (!TARGETS.includes(s.target)) s.target = DEFAULTS.target;
+    if (!s.offsets || typeof s.offsets !== 'object') s.offsets = {};
+    for (const k of PART_KEYS) {
+        const o = s.offsets[k] = (s.offsets[k] && typeof s.offsets[k] === 'object') ? s.offsets[k] : {};
+        o.x = clampOff(o.x); o.y = clampOff(o.y);
+    }
     return s;
 }
 const save = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
@@ -184,6 +207,80 @@ ${M}:is(:has(.edit_textarea), :has(.extraMesButtons.visible)) > .mes_block > .ch
 ${M}:is(:has(.edit_textarea), :has(.extraMesButtons.visible)) > .mes_block > .ch_name > :first-child { ${imp('justify-content', 'flex-start')} }
 `;
     }
+    css += buildOffsetCss(s, M);
+    return css;
+}
+
+/* ---------------- 位置微调 ---------------- */
+// 每个部件对应的选择器（相对于 .mes）。伪元素单独列出。
+function partSelectors() {
+    const CH = '> .mes_block > .ch_name';
+    const NB = `${CH} > :first-child > .flex-container`;
+    const W = '> .mesAvatarWrapper';
+    return {
+        header: { el: [W, CH] },
+        avatar: { el: [`${W} > .avatar`] },
+        avatarDeco: {
+            el: [`${W} > :not(.avatar):not(.mesIDDisplay):not(.mes_timer):not(.tokenCounterDisplay)`],
+            ps: [W],
+        },
+        name: { el: [`${NB} > .name_text`] },
+        deco: {
+            el: [`${NB} > :not(.name_text):not(.timestamp):not(.mes_ghost)`, `${CH} > :not(:first-child):not(.mes_buttons):not(.mes_edit_buttons)`],
+            ps: [CH, `${CH} > :first-child`, NB, `${NB} > .name_text`],
+        },
+        time: { el: [`${NB} > .timestamp`] },
+        mesid: { el: [`${W} > .mesIDDisplay`] },
+        timer: { el: [`${W} > .mes_timer`] },
+        tokens: { el: [`${W} > .tokenCounterDisplay`] },
+        text: { el: ['> .mes_block > .mes_text'] },
+    };
+}
+const joinSel = (M, sub) => `${M} ${sub}`;
+// 行内元素（含伪元素）不吃 translate，需要时改成 inline-block
+const inlineSeen = new Set(); // 记住原本是行内的，避免加了 inline-block 之后又判断回去
+function isInline(host, sub, pseudo) {
+    const key = sub + (pseudo || '');
+    if (inlineSeen.has(key)) return true;
+    try {
+        const cs = getComputedStyle(host, pseudo || null);
+        if (pseudo && (cs.content === 'none' || cs.content === 'normal')) return false;
+        if (cs.display === 'inline') { inlineSeen.add(key); return true; }
+        return false;
+    } catch (e) { return false; }
+}
+function buildOffsetCss(s, M) {
+    const O = s.offsets;
+    const SEL = partSelectors();
+    const val = k => {
+        let x = O[k].x, y = O[k].y;
+        if (k === 'mesid' || k === 'timer' || k === 'tokens') { x += O.meta.x; y += O.meta.y; }
+        return { x, y };
+    };
+    const chat = document.getElementById('chat');
+    let css = '\n/* 位置微调 */\n';
+    for (const k of Object.keys(SEL)) {
+        const { x, y } = val(k);
+        if (!x && !y) continue;
+        const t = `translate: ${x}px ${y}px !important;`;
+        const def = SEL[k];
+        const els = (def.el || []).map(sub => joinSel(M, sub));
+        if (els.length) {
+            css += `${els.join(',\n')} { ${t} }\n`;
+            for (const sub of def.el) {
+                let host = null;
+                try { host = chat && chat.querySelector(`.mes:not(.smallSysMes) ${sub}`); } catch (e) { /* ignore */ }
+                if (host && isInline(host, sub)) css += `${joinSel(M, sub)} { display: inline-block !important; }\n`;
+            }
+        }
+        for (const sub of def.ps || []) {
+            const base = joinSel(M, sub);
+            css += `${base}::before, ${base}::after { ${t} }\n`;
+            let host = null;
+            try { host = chat && chat.querySelector(`.mes:not(.smallSysMes) ${sub}`); } catch (e) { /* ignore */ }
+            if (host) for (const pe of ['::before', '::after']) if (isInline(host, sub, pe)) css += `${base}${pe} { display: inline-block !important; }\n`;
+        }
+    }
     return css;
 }
 
@@ -209,6 +306,139 @@ function keepLast() {
         keepLastTimer = setTimeout(() => document.head.appendChild(st), 50);
     });
     mo.observe(document.head, { childList: true });
+}
+
+
+/* ---------------- 拖动调整 ---------------- */
+let dragOn = false;
+let syncUi = () => {};
+let pill = null, dragMes = null, drag = null, chatMo = null, rafId = 0;
+
+// 最新一条（且是本扩展作用对象的）消息
+function latestMes() {
+    const s = settings();
+    const sel = s.target === 'char' ? '[is_user="false"]' : s.target === 'user' ? '[is_user="true"]' : '';
+    const all = document.querySelectorAll(`#chat .mes${sel}:not(.smallSysMes)`);
+    return all[all.length - 1] || null;
+}
+function markMes() {
+    const m = latestMes();
+    if (m === dragMes) return;
+    if (dragMes) dragMes.classList.remove('ba-drag-mes');
+    dragMes = m;
+    if (dragMes) dragMes.classList.add('ba-drag-mes');
+}
+const inRect = (r, x, y, pad = 1) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+// 点是否落在元素自己的文字/子元素上（落在空白处就当作点到了它的 ::before / ::after）
+function overOwnContent(el, x, y) {
+    for (const n of el.childNodes) {
+        let rects = [];
+        if (n.nodeType === 3) { if (!n.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); rects = r.getClientRects(); }
+        else if (n.nodeType === 1) rects = n.getClientRects();
+        for (const r of rects) if (inRect(r, x, y)) return true;
+    }
+    return false;
+}
+function hitPart(t, x, y) {
+    if (!t || !t.closest) return null;
+    if (t.closest('.mes_buttons, .mes_edit_buttons, .swipe_left, .swipe_right, .swipeRightBlock, .del_checkbox')) return null;
+    let e;
+    if (t.closest('.avatar')) return { k: 'avatar', el: t.closest('.avatar') };
+    if ((e = t.closest('.mesIDDisplay'))) return { k: 'mesid', el: e };
+    if ((e = t.closest('.mes_timer'))) return { k: 'timer', el: e };
+    if ((e = t.closest('.tokenCounterDisplay'))) return { k: 'tokens', el: e };
+    if ((e = t.closest('.ch_name .timestamp'))) return { k: 'time', el: e };
+    if ((e = t.closest('.ch_name .name_text'))) return { k: overOwnContent(e, x, y) ? 'name' : 'deco', el: e };
+    if ((e = t.closest('.mes_block > .mes_text'))) return { k: 'text', el: e };
+    if ((e = t.closest('.ch_name'))) return { k: 'deco', el: t };
+    if ((e = t.closest('.mesAvatarWrapper'))) return { k: 'avatarDeco', el: e };
+    return { k: 'header', el: t.closest('.mes_block') || t };
+}
+function showPill(text) {
+    if (!pill) return;
+    pill.querySelector('.ba-pill-tip').textContent = text || '拖动元素调整位置';
+}
+function onDown(ev) {
+    if (!dragOn || drag) return;
+    if (ev.target.closest && ev.target.closest('#ba-pill')) return;
+    markMes();
+    if (!dragMes || !dragMes.contains(ev.target)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const h = hitPart(ev.target, ev.clientX, ev.clientY);
+    if (!h) return;
+    const o = settings().offsets[h.k];
+    drag = { id: ev.pointerId, k: h.k, el: h.el, sx: ev.clientX, sy: ev.clientY, ox: o.x, oy: o.y };
+    h.el.classList.add('ba-drag-hl');
+    showPill(`${PART_NAME[h.k]}  ${o.x}, ${o.y}`);
+}
+function onMove(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const o = settings().offsets[drag.k];
+    o.x = clampOff(drag.ox + ev.clientX - drag.sx);
+    o.y = clampOff(drag.oy + ev.clientY - drag.sy);
+    showPill(`${PART_NAME[drag.k]}  ${o.x}, ${o.y}`);
+    if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; apply(); });
+}
+function onUp(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    ev.preventDefault(); ev.stopPropagation();
+    drag.el.classList.remove('ba-drag-hl');
+    drag = null;
+    apply(); save(); syncUi();
+}
+// 拖动模式下，最新消息里的点击 / 触摸不交给酒馆（避免误触按钮、放大头像、滑动翻页）
+function swallow(ev) {
+    if (!dragOn || !dragMes || !dragMes.contains(ev.target)) return;
+    if (ev.target.closest && ev.target.closest('#ba-pill')) return;
+    if (ev.type === 'click' || ev.type === 'touchmove' || ev.type === 'dblclick') ev.preventDefault();
+    ev.stopPropagation();
+}
+const SWALLOW = ['click', 'dblclick', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'contextmenu'];
+function setDrag(on) {
+    on = !!on;
+    if (on === dragOn) { syncUi(); return; }
+    dragOn = on;
+    document.body.classList.toggle('ba-drag', on);
+    if (on) {
+        markMes();
+        document.addEventListener('pointerdown', onDown, true);
+        document.addEventListener('pointermove', onMove, true);
+        document.addEventListener('pointerup', onUp, true);
+        document.addEventListener('pointercancel', onUp, true);
+        SWALLOW.forEach(t => document.addEventListener(t, swallow, { capture: true, passive: false }));
+        pill = document.createElement('div');
+        pill.id = 'ba-pill';
+        pill.innerHTML = '<span class="ba-pill-tip"></span><button type="button">完成</button>';
+        pill.querySelector('button').addEventListener('click', () => setDrag(false));
+        document.body.appendChild(pill);
+        showPill();
+        const chat = document.getElementById('chat');
+        if (chat) {
+            chatMo = new MutationObserver(markMes);
+            chatMo.observe(chat, { childList: true });
+        }
+        // 关掉盖住聊天的扩展抽屉，滚到最新消息
+        const host = document.getElementById('ba-settings');
+        const drawer = host && host.closest('.drawer-content.openDrawer');
+        if (drawer) {
+            const tg = drawer.parentElement && drawer.parentElement.querySelector('.drawer-toggle');
+            if (tg) tg.click();
+        }
+        if (dragMes) setTimeout(() => dragMes && dragMes.scrollIntoView({ block: 'center' }), 50);
+    } else {
+        document.removeEventListener('pointerdown', onDown, true);
+        document.removeEventListener('pointermove', onMove, true);
+        document.removeEventListener('pointerup', onUp, true);
+        document.removeEventListener('pointercancel', onUp, true);
+        SWALLOW.forEach(t => document.removeEventListener(t, swallow, { capture: true }));
+        if (drag) { drag.el.classList.remove('ba-drag-hl'); drag = null; }
+        if (pill) { pill.remove(); pill = null; }
+        if (chatMo) { chatMo.disconnect(); chatMo = null; }
+        if (dragMes) { dragMes.classList.remove('ba-drag-mes'); dragMes = null; }
+        save();
+    }
+    syncUi();
 }
 
 /* ---------------- 设置面板 ---------------- */
@@ -242,6 +472,19 @@ function ui() {
       </div>
     </div>
     <label class="ba-row ba-switch-row"><span>名字也居中</span><input type="checkbox" class="ba-switch" data-k="centerName"></label>
+    <details class="ba-row ba-group">
+      <summary><span>位置微调</span><i class="fa-solid fa-chevron-down ba-chev"></i></summary>
+      <div class="ba-group-body">
+        <label class="ba-switch-row ba-drag-row"><span>拖动调整<small>开启后直接拖最新一条消息里的元素</small></span><input type="checkbox" class="ba-switch ba-dragsw"></label>
+        ${PARTS.map(([k, n]) => `
+        <div class="ba-part" data-p="${k}">
+          <div class="ba-line"><span class="ba-pname">${n}</span><button type="button" class="ba-reset" data-p="${k}">重置</button></div>
+          <div class="ba-axis"><span>左右</span><input type="range" class="ba-off" data-p="${k}" data-a="x" min="-${OFF}" max="${OFF}" step="1"><input type="number" class="ba-num" data-p="${k}" data-a="x" min="-${OFF}" max="${OFF}" step="1"></div>
+          <div class="ba-axis"><span>上下</span><input type="range" class="ba-off" data-p="${k}" data-a="y" min="-${OFF}" max="${OFF}" step="1"><input type="number" class="ba-num" data-p="${k}" data-a="y" min="-${OFF}" max="${OFF}" step="1"></div>
+        </div>`).join('')}
+        <button type="button" class="ba-reset-all">全部重置</button>
+      </div>
+    </details>
     <div class="ba-foot">v${VERSION}</div>
   </div>
 </div>`;
@@ -249,19 +492,42 @@ function ui() {
 
     const sync = () => {
         const v = settings();
-        box.querySelectorAll('.ba-switch').forEach(i => { i.checked = !!v[i.dataset.k]; });
+        box.querySelectorAll('.ba-switch[data-k]').forEach(i => { i.checked = !!v[i.dataset.k]; });
         const r = box.querySelector('.ba-range'); r.value = v.size;
         box.querySelector('.ba-val').textContent = v.size + 'px';
         box.querySelectorAll('.ba-seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('ba-on', b.dataset.v === v[g.dataset.k])));
         box.querySelector('.ba-card').classList.toggle('ba-off', !v.enabled);
+        box.querySelectorAll('.ba-off, .ba-num').forEach(i => {
+            if (document.activeElement === i && i.classList.contains('ba-num')) return;
+            i.value = v.offsets[i.dataset.p][i.dataset.a];
+        });
+        box.querySelectorAll('.ba-part').forEach(d => {
+            const o = v.offsets[d.dataset.p];
+            d.classList.toggle('ba-moved', !!(o.x || o.y));
+        });
+        box.querySelector('.ba-dragsw').checked = dragOn;
     };
+    syncUi = sync;
     const set = (k, v) => { settings()[k] = v; settings(); apply(); sync(); save(); };
-    box.querySelectorAll('.ba-switch').forEach(i => i.addEventListener('change', () => set(i.dataset.k, i.checked)));
+    box.querySelectorAll('.ba-switch[data-k]').forEach(i => i.addEventListener('change', () => set(i.dataset.k, i.checked)));
     const r = box.querySelector('.ba-range');
     r.addEventListener('input', () => set('size', Number(r.value)));
     box.querySelectorAll('.ba-seg').forEach(g => g.addEventListener('click', e => {
         const b = e.target.closest('button'); if (b) set(g.dataset.k, b.dataset.v);
     }));
+    const setOff = (p, a, v) => { const o = settings().offsets[p]; o[a] = clampOff(v); apply(); sync(); save(); };
+    box.querySelectorAll('.ba-off').forEach(i => i.addEventListener('input', () => setOff(i.dataset.p, i.dataset.a, i.value)));
+    box.querySelectorAll('.ba-num').forEach(i => {
+        i.addEventListener('input', () => { if (i.value !== '' && i.value !== '-') setOff(i.dataset.p, i.dataset.a, i.value); });
+        i.addEventListener('change', () => { setOff(i.dataset.p, i.dataset.a, i.value); i.value = settings().offsets[i.dataset.p][i.dataset.a]; });
+    });
+    box.querySelectorAll('.ba-reset').forEach(b => b.addEventListener('click', () => {
+        settings().offsets[b.dataset.p] = { x: 0, y: 0 }; settings(); apply(); sync(); save();
+    }));
+    box.querySelector('.ba-reset-all').addEventListener('click', () => {
+        const v = settings(); for (const k of PART_KEYS) v.offsets[k] = { x: 0, y: 0 }; apply(); sync(); save();
+    });
+    box.querySelector('.ba-dragsw').addEventListener('change', e => setDrag(e.target.checked));
     sync();
 }
 
@@ -273,8 +539,12 @@ function init() {
     try {
         const { eventSource, eventTypes: E } = ctx();
         if (eventSource && E && E.APP_READY) eventSource.on(E.APP_READY, () => { ui(); apply(); });
+        // 消息渲染后重新检测一次主题的行内元素，让位置微调对伪元素也生效
+        let t = 0;
+        const again = () => { clearTimeout(t); t = setTimeout(apply, 120); };
+        for (const n of ['CHAT_CHANGED', 'CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) if (E && E[n]) eventSource.on(E[n], again);
     } catch (e) { /* ignore */ }
-    window.BigAvatar = { version: VERSION, apply, settings, buildCss };
+    window.BigAvatar = { version: VERSION, apply, settings, buildCss, setDrag };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
