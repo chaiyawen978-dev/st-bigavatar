@@ -15,21 +15,7 @@
 #ba-settings .ba-col { flex-direction: column; align-items: stretch; gap: 6px; }
 #ba-settings .ba-line { display: flex; justify-content: space-between; align-items: center; }
 #ba-settings .ba-val { font-weight: 600; color: #555; font-variant-numeric: tabular-nums; }
-#ba-settings .ba-card.ba-off .ba-row:not(:first-child) { opacity: 0.45; }
-
-#ba-settings .ba-switch {
-    -webkit-appearance: none; appearance: none;
-    width: 42px; height: 24px; border-radius: 12px;
-    background: #d9d9de; position: relative; cursor: pointer;
-    margin: 0; flex: 0 0 auto; transition: background 0.15s; border: none; outline: none;
-}
-#ba-settings .ba-switch::after {
-    content: ''; position: absolute; top: 3px; left: 3px;
-    width: 18px; height: 18px; border-radius: 50%; background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: left 0.15s;
-}
-#ba-settings .ba-switch:checked { background: #3a3a3c; }
-#ba-settings .ba-switch:checked::after { left: 21px; }
+#ba-settings .ba-card.ba-dis .ba-row:not(:first-child) { opacity: 0.45; }
 
 #ba-settings .ba-range { width: 100%; accent-color: #3a3a3c; margin: 0; }
 
@@ -40,7 +26,6 @@
 }
 #ba-settings .ba-seg button.ba-on { background: #fff; color: #111; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
 #ba-settings .ba-foot { text-align: right; font-size: 11px; color: #aaa; }
-#ba-settings .ba-switch::before { display: none !important; content: none !important; }
 
 /* ---- 位置微调（可折叠） ---- */
 #ba-settings .ba-group { display: block; border-top: 1px solid #f0f0f2; padding-top: 10px; }
@@ -105,29 +90,100 @@ body.ba-drag #chat .ba-drag-hl { outline: 1px dashed rgba(0, 0, 0, 0.5) !importa
 #ba-settings .ba-off::-moz-range-thumb, #ba-settings .ba-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
 
 /* ---- 头像框 ---- */
-#ba-settings .ba-fo { -webkit-appearance: none; appearance: none; background: transparent !important; height: 22px; border: none; box-shadow: none !important; padding: 0; flex: 1 1 auto; min-width: 0; margin: 0; }
-#ba-settings .ba-fo::-webkit-slider-runnable-track { height: 4px !important; border-radius: 2px !important; background: #e4e4e8 !important; border: none !important; }
-#ba-settings .ba-fo::-webkit-slider-thumb { -webkit-appearance: none !important; width: 18px !important; height: 18px !important; margin-top: -7px !important; border-radius: 50% !important; background: #fff !important; border: none !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important; }
-#ba-settings .ba-fo::-moz-range-track { height: 4px; border-radius: 2px; background: #e4e4e8; }
-#ba-settings .ba-fo::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
-#ba-settings .ba-fn { flex: 0 0 52px; width: 52px; height: 24px; box-sizing: border-box; border: 1px solid #e3e3e8; border-radius: 7px; background: #fff; color: #222; font-size: 12px; text-align: center; padding: 0 2px; margin: 0; }
-#ba-settings .ba-frole { margin-bottom: 8px; }
-#ba-settings .ba-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-#ba-settings .ba-fitem {
+:is(#ba-settings, #ba-pop) .ba-fo { -webkit-appearance: none; appearance: none; background: transparent !important; height: 22px; border: none; box-shadow: none !important; padding: 0; flex: 1 1 auto; min-width: 0; margin: 0; }
+:is(#ba-settings, #ba-pop) .ba-fo::-webkit-slider-runnable-track { height: 4px !important; border-radius: 2px !important; background: #e4e4e8 !important; border: none !important; }
+:is(#ba-settings, #ba-pop) .ba-fo::-webkit-slider-thumb { -webkit-appearance: none !important; width: 18px !important; height: 18px !important; margin-top: -7px !important; border-radius: 50% !important; background: #fff !important; border: none !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important; }
+:is(#ba-settings, #ba-pop) .ba-fo::-moz-range-track { height: 4px; border-radius: 2px; background: #e4e4e8; }
+:is(#ba-settings, #ba-pop) .ba-fo::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+:is(#ba-settings, #ba-pop) .ba-fn { flex: 0 0 52px; width: 52px; height: 24px; box-sizing: border-box; border: 1px solid #e3e3e8; border-radius: 7px; background: #fff; color: #222; font-size: 12px; text-align: center; padding: 0 2px; margin: 0; }
+:is(#ba-settings, #ba-pop) .ba-frole { margin-bottom: 8px; }
+:is(#ba-settings, #ba-pop) .ba-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+:is(#ba-settings, #ba-pop) .ba-fitem {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
     border: none; background: #f6f6f8; border-radius: 10px; padding: 4px 2px 3px; margin: 0; cursor: pointer;
     box-shadow: 0 0 0 1px #ececf0 inset; color: #555; font-family: inherit; min-width: 0;
 }
-#ba-settings .ba-fitem img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; pointer-events: none; }
-#ba-settings .ba-fitem small { font-size: 10px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ba-settings .ba-fitem.ba-on { background: #fff; box-shadow: 0 0 0 2px #333 inset; color: #111; }
-#ba-settings .ba-fnone { justify-content: center; font-size: 13px; color: #888; aspect-ratio: auto; }
-#ba-settings .ba-fdel {
+:is(#ba-settings, #ba-pop) .ba-fitem img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; pointer-events: none; }
+:is(#ba-settings, #ba-pop) .ba-fitem small { font-size: 10px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#ba-settings, #ba-pop) .ba-fitem.ba-on { background: #fff; box-shadow: 0 0 0 2px #333 inset; color: #111; }
+:is(#ba-settings, #ba-pop) .ba-fnone { justify-content: center; font-size: 13px; color: #888; aspect-ratio: auto; }
+:is(#ba-settings, #ba-pop) .ba-fdel {
     position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; line-height: 17px; border-radius: 50%;
     background: #fff; color: #666; font-style: normal; font-size: 13px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
-#ba-settings .ba-fup {
+:is(#ba-settings, #ba-pop) .ba-fup {
     display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
     background: #f1f1f4; color: #333; border-radius: 999px; padding: 7px 0; font-size: 13px; margin-bottom: 10px;
 }
-#ba-settings .ba-freset { margin-top: 4px; }
+:is(#ba-settings, #ba-pop) .ba-freset { margin-top: 4px; }
+
+/* ---- 开关（v1.2.1 重写：真正的 checkbox 隐藏，画一个 span 开关，主题改不动） ---- */
+:is(#ba-settings, #ba-pop) .ba-switch-row { position: relative !important; }
+:is(#ba-settings, #ba-pop) input.ba-switch {
+    -webkit-appearance: none !important; appearance: none !important;
+    position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0 !important; overflow: hidden !important;
+    clip-path: inset(50%) !important; pointer-events: none !important; background: none !important; box-shadow: none !important;
+}
+:is(#ba-settings, #ba-pop) input.ba-switch::before, :is(#ba-settings, #ba-pop) input.ba-switch::after { content: none !important; display: none !important; }
+:is(#ba-settings, #ba-pop) .ba-tog {
+    position: relative !important; display: inline-block !important; flex: 0 0 42px !important;
+    width: 42px !important; height: 24px !important; min-width: 42px !important; min-height: 24px !important; max-height: 24px !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; box-sizing: border-box !important;
+    border-radius: 12px !important; background: #d9d9de !important; cursor: pointer !important;
+    transition: background 0.15s !important; vertical-align: middle !important; overflow: visible !important;
+    transform: none !important; filter: none !important; box-shadow: none !important; line-height: 0 !important; font-size: 0 !important;
+}
+:is(#ba-settings, #ba-pop) .ba-tog::before, :is(#ba-settings, #ba-pop) .ba-tog::after,
+:is(#ba-settings, #ba-pop) .ba-knob::before, :is(#ba-settings, #ba-pop) .ba-knob::after { content: none !important; display: none !important; }
+:is(#ba-settings, #ba-pop) .ba-knob {
+    position: absolute !important; top: 50% !important; left: 3px !important; right: auto !important; bottom: auto !important;
+    width: 18px !important; height: 18px !important; min-width: 0 !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; box-sizing: border-box !important;
+    border-radius: 50% !important; background: #fff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;
+    transform: translate(0, -50%) !important; transition: transform 0.15s !important; display: block !important;
+}
+:is(#ba-settings, #ba-pop) input.ba-switch:checked + .ba-tog { background: #3a3a3c !important; }
+:is(#ba-settings, #ba-pop) input.ba-switch:checked + .ba-tog .ba-knob { transform: translate(18px, -50%) !important; }
+:is(#ba-settings, #ba-pop) input.ba-switch:focus-visible + .ba-tog { outline: 2px solid #8e8e93 !important; outline-offset: 2px !important; }
+
+/* ---- 头像框编辑器 / 实时预览 ---- */
+:is(#ba-settings, #ba-pop) .ba-fe { display: flex; flex-direction: column; gap: 8px; }
+:is(#ba-settings, #ba-pop) .ba-fe .ba-frole, :is(#ba-settings, #ba-pop) .ba-fe .ba-fgrid, :is(#ba-settings, #ba-pop) .ba-fe .ba-fup { margin-bottom: 0; }
+:is(#ba-settings, #ba-pop) .ba-pv {
+    position: relative !important; height: 190px !important; overflow: hidden !important; border-radius: 12px !important;
+    background: #f6f6f8 !important; flex: 0 0 auto;
+}
+:is(#ba-settings, #ba-pop) .ba-pv-stage { position: absolute !important; left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; transform-origin: 0 0; overflow: visible !important; }
+:is(#ba-settings, #ba-pop) .ba-pv-av { position: absolute !important; overflow: hidden !important; background: #dcdce2 !important; margin: 0 !important; padding: 0 !important; }
+:is(#ba-settings, #ba-pop) .ba-pv-av img { display: block; width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover !important; object-position: center top !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; }
+
+/* ---- 魔棒弹窗（无全屏遮罩） ---- */
+#ba-pop {
+    position: fixed !important; z-index: 100002 !important; left: 50% !important; top: 50% !important;
+    transform: translate(-50%, -50%) !important; width: min(92vw, 380px) !important; max-height: min(86vh, 760px) !important;
+    display: flex !important; flex-direction: column !important; box-sizing: border-box !important;
+    background: #fff !important; color: #222 !important; border-radius: 16px !important;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+    font-size: 14px; text-align: left; overflow: hidden !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+}
+#ba-pop .ba-pop-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 6px; flex: 0 0 auto; }
+#ba-pop .ba-pop-head b { font-size: 15px; color: #111; }
+#ba-pop .ba-pop-x {
+    width: 28px; height: 28px; border: none; border-radius: 50%; background: #f1f1f4; color: #555; font-size: 18px; line-height: 28px;
+    padding: 0; margin: 0; cursor: pointer; font-family: inherit; text-align: center;
+}
+#ba-pop .ba-pop-body { overflow-y: auto; padding: 4px 14px 14px; -webkit-overflow-scrolling: touch; }
+#ba-pop .ba-seg { display: flex; background: #f1f1f4; border-radius: 10px; padding: 3px; gap: 3px; }
+#ba-pop .ba-seg button { flex: 1; border: none; background: transparent; color: #555; padding: 6px 4px; border-radius: 8px; font-size: 13px; cursor: pointer; font-family: inherit; margin: 0; }
+#ba-pop .ba-seg button.ba-on { background: #fff; color: #111; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+#ba-pop .ba-line { display: flex; justify-content: space-between; align-items: center; }
+#ba-pop .ba-part { background: #f7f7f9; border-radius: 10px; padding: 7px 10px 8px; display: flex; flex-direction: column; gap: 3px; }
+#ba-pop .ba-pname { font-size: 13px; color: #333; }
+#ba-pop .ba-axis { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #777; }
+#ba-pop .ba-axis > span { flex: 0 0 auto; width: 26px; }
+#ba-pop .ba-reset { border: none; background: #fff; color: #555; border-radius: 999px; font-family: inherit; cursor: pointer; box-shadow: 0 0 0 1px #e6e6ea inset; font-size: 11px; padding: 4px 10px; }
+#ba-pop .ba-fsv { color: #555; font-variant-numeric: tabular-nums; }
+#ba-pop .ba-pv { position: sticky !important; top: 0 !important; z-index: 5 !important; height: 160px !important; box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.25) !important; }
+ba-frame { pointer-events: none !important; }
+ba-frame::before, ba-frame::after { content: none !important; display: none !important; }
