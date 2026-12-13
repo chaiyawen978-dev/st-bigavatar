@@ -1,0 +1,12 @@
+{
+    "display_name": "大头像适配",
+    "loading_order": 50,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "xingxingxingxiao44-create",
+    "version": "1.0.0",
+    "homePage": "",
+    "auto_update": false
+}
